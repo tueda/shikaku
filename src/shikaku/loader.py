@@ -6,6 +6,8 @@ import re
 import urllib.request
 import warnings
 import zipfile
+from http import HTTPStatus
+from urllib.error import HTTPError
 
 
 @functools.cache
@@ -93,10 +95,18 @@ def load_aozorabunko(author_id: int, work_id: int, *, raw: bool = False) -> str:
     """
     # Use the plain-text mirror for works commonly used in examples.
     mirror_url = _get_text_mirror(author_id, work_id)
-    if mirror_url:
-        text = _download(mirror_url).decode("shift-jis")
-    else:
-        text = _extract_from_zip(author_id, work_id)
+    try:
+        if mirror_url:
+            text = _download(mirror_url).decode("shift-jis")
+        else:
+            text = _extract_from_zip(author_id, work_id)
+    except HTTPError as error:
+        if error.code == HTTPStatus.NOT_FOUND:
+            error.msg = (
+                f"{error.msg}: {error.url} "
+                f"(author_id={author_id}, work_id={work_id})"
+            )
+        raise
 
     if not raw:
         text = _remove_annotations(text)

@@ -1,7 +1,10 @@
 import io
 import zipfile
 from collections.abc import Iterator
+from email.message import Message
+from http import HTTPStatus
 from unittest.mock import Mock, call
+from urllib.error import HTTPError
 
 import pytest
 
@@ -77,6 +80,22 @@ def test_remove_annotations_without_source_edition() -> None:
 """
     s2 = """裏を返せば、それは表だ。"""
     assert shikaku.loader._remove_annotations(s1) == s2
+
+
+def test_load_aozorabunko_missing_card(mock_urlopen: Mock) -> None:
+    url = "https://www.aozora.gr.jp/cards/001092/card59835.html"
+    error = HTTPError(url, HTTPStatus.NOT_FOUND, "Not Found", Message(), io.BytesIO())
+    mock_urlopen.side_effect = error
+
+    with pytest.raises(HTTPError, match="Not Found") as exc_info:
+        shikaku.loader.load_aozorabunko(1092, 59835)
+
+    mock_urlopen.assert_called_once_with(url)
+    assert exc_info.value is error
+    message = str(exc_info.value)
+    assert url in message
+    assert "author_id=1092" in message
+    assert "work_id=59835" in message
 
 
 def test_load_aozorabunko_from_zip(mock_urlopen: Mock) -> None:
