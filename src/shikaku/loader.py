@@ -103,8 +103,7 @@ def load_aozorabunko(author_id: int, work_id: int, *, raw: bool = False) -> str:
     except HTTPError as error:
         if error.code == HTTPStatus.NOT_FOUND:
             error.msg = (
-                f"{error.msg}: {error.url} "
-                f"(author_id={author_id}, work_id={work_id})"
+                f"{error.msg}: {error.url} (author_id={author_id}, work_id={work_id})"
             )
         raise
 
