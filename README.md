@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 
 # Aozora Bunko, author_id = 35, work_id = 1567 ==> Run, Melos!
 text = load_aozorabunko(35, 1567)
+# Or pass the book's information card URL directly:
+# text = load_aozorabunko("https://www.aozora.gr.jp/cards/000035/card1567.html")
 
 # Text generator using Markov chains.
 model = TextModel()

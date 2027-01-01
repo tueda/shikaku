@@ -82,6 +82,31 @@ def test_remove_annotations_without_source_edition() -> None:
     assert shikaku.loader._remove_annotations(s1) == s2
 
 
+def test_load_aozorabunko_card_url(mock_urlopen: Mock) -> None:
+    text = "題名\n著者名\n\n｜明日《あした》"
+    mock_urlopen.side_effect = [io.BytesIO(text.encode("shift-jis"))]
+    url = "https://www.aozora.gr.jp/cards/000035/card1567.html"
+
+    assert shikaku.loader.load_aozorabunko(url) == "明日"
+    assert shikaku.loader.load_aozorabunko(author_id=35, work_id=1567, raw=True) == text
+    mock_urlopen.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/cards/000035/card1567.html",
+        "https://www.aozora.gr.jp/cards/000035/files/1567_ruby_4948.zip",
+        "https://www.aozora.gr.jp/cards/000035/card.html",
+        "35",
+    ],
+)
+def test_load_aozorabunko_invalid_card_url(url: str, mock_urlopen: Mock) -> None:
+    with pytest.raises(ValueError, match="Aozora Bunko"):
+        shikaku.loader.load_aozorabunko(url)
+    mock_urlopen.assert_not_called()
+
+
 def test_load_aozorabunko_missing_card(mock_urlopen: Mock) -> None:
     url = "https://www.aozora.gr.jp/cards/001092/card59835.html"
     error = HTTPError(url, HTTPStatus.NOT_FOUND, "Not Found", Message(), io.BytesIO())
@@ -107,7 +132,8 @@ def test_load_aozorabunko_from_zip(mock_urlopen: Mock) -> None:
             {"readme.md": b"Ignore this file", "work.txt": text.encode("shift-jis")}
         ),
     ]
-    assert shikaku.loader.load_aozorabunko(999999, 9999, raw=True) == text
+    url = "https://www.aozora.gr.jp/cards/999999/card9999.html"
+    assert shikaku.loader.load_aozorabunko(url, raw=True) == text
     assert shikaku.loader.load_aozorabunko(999999, 9999, raw=True) == text
     assert mock_urlopen.call_args_list == [
         call("https://www.aozora.gr.jp/cards/999999/card9999.html"),

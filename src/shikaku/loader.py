@@ -7,6 +7,7 @@ import urllib.request
 import warnings
 import zipfile
 from http import HTTPStatus
+from typing import overload
 from urllib.error import HTTPError
 
 
@@ -70,15 +71,25 @@ class AozoraBunkoFileWarning(Warning):
     """Warning raised for unexpected format in files on Aozora Bunko."""
 
 
-def load_aozorabunko(author_id: int, work_id: int, *, raw: bool = False) -> str:
+@overload
+def load_aozorabunko(author_id: int, work_id: int, *, raw: bool = False) -> str: ...
+
+
+@overload
+def load_aozorabunko(card_url: str, /, *, raw: bool = False) -> str: ...
+
+
+def load_aozorabunko(
+    author_id: int | str, work_id: int | None = None, *, raw: bool = False
+) -> str:
     """Return text downloaded from Aozora Bunko.
 
     Parameters
     ----------
-    author_id : int
-        Author ID.
-    work_id : int
-        Work ID.
+    author_id : int or str
+        Author ID or the URL of an Aozora Bunko book information card.
+    work_id : int, optional
+        Work ID. Required with an author ID and omitted with a card URL.
     raw : bool, default False
         Whether it returns a raw text or not.
 
@@ -91,8 +102,23 @@ def load_aozorabunko(author_id: int, work_id: int, *, raw: bool = False) -> str:
     -------
     >>> load_aozorabunko(35, 1567)  # doctest: +SKIP
     ... # author_id: 35, work_id: 1567 => "Run, Melos!"
+    >>> url = "https://www.aozora.gr.jp/cards/000035/card1567.html"
+    >>> load_aozorabunko(url)  # doctest: +SKIP
 
     """
+    if isinstance(author_id, str):
+        if work_id is not None:
+            raise TypeError("Omit work_id when passing a card URL")
+        match = re.fullmatch(
+            r"https?://www\.aozora\.gr\.jp/cards/([0-9]{6})/card([0-9]+)\.html",
+            author_id,
+        )
+        if not match:
+            raise ValueError("Expected an Aozora Bunko book information card URL")
+        author_id, work_id = int(match[1]), int(match[2])
+    elif work_id is None:
+        raise TypeError("An author ID requires a work_id")
+
     # Use the plain-text mirror for works commonly used in examples.
     mirror_url = _get_text_mirror(author_id, work_id)
     try:
