@@ -82,6 +82,54 @@ def test_remove_annotations_without_source_edition() -> None:
     assert shikaku.loader._remove_annotations(s1) == s2
 
 
+def test_load_aozorabunko_card_url_from_mirror(mock_urlopen: Mock) -> None:
+    url = "https://www.aozora.gr.jp/cards/000035/card1567.html"
+    text = "題名\n著者名\n\n走《はし》れメロス"
+    mock_urlopen.side_effect = [io.BytesIO(text.encode("shift-jis"))]
+
+    assert shikaku.loader.load_aozorabunko(url) == "走れメロス"
+    assert shikaku.loader.load_aozorabunko(url, raw=True) == text
+    assert shikaku.loader.load_aozorabunko(author_id=35, work_id=1567, raw=True) == text
+    mock_urlopen.assert_called_once()
+
+
+def test_load_aozorabunko_card_url_from_zip(mock_urlopen: Mock) -> None:
+    url = "https://www.aozora.gr.jp/cards/999999/card9999.html"
+    text = "相対性理論"
+    mock_urlopen.side_effect = [
+        io.BytesIO(b'<a href="./files/9999_txt_123.zip">text</a>'),
+        _zip_response({"work.txt": text.encode("shift-jis")}),
+    ]
+
+    assert shikaku.loader.load_aozorabunko(url) == text
+    assert mock_urlopen.call_args_list == [
+        call(url),
+        call("https://www.aozora.gr.jp/cards/999999/files/9999_txt_123.zip"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/cards/000035/card1567.html",
+        "https://www.aozora.gr.jp/cards/000035/files/1567.zip",
+    ],
+)
+def test_load_aozorabunko_invalid_card_url(mock_urlopen: Mock, url: str) -> None:
+    with pytest.raises(ValueError, match="card URL"):
+        shikaku.loader.load_aozorabunko(url)
+    mock_urlopen.assert_not_called()
+
+
+def test_load_aozorabunko_invalid_arguments(mock_urlopen: Mock) -> None:
+    url = "https://www.aozora.gr.jp/cards/000035/card1567.html"
+    with pytest.raises(TypeError, match="Omit work_id"):
+        shikaku.loader.load_aozorabunko(url, 1567)  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError, match="requires a work_id"):
+        shikaku.loader.load_aozorabunko(35)  # ty: ignore[invalid-argument-type]
+    mock_urlopen.assert_not_called()
+
+
 def test_load_aozorabunko_missing_card(mock_urlopen: Mock) -> None:
     url = "https://www.aozora.gr.jp/cards/001092/card59835.html"
     error = HTTPError(url, HTTPStatus.NOT_FOUND, "Not Found", Message(), io.BytesIO())
